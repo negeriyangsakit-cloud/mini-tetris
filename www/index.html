@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Mini Tetris</title>
+
+  <style>
+    body {
+      background: black;
+      color: white;
+      text-align: center;
+      font-family: sans-serif;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    h2, p {
+      margin: 5px;
+    }
+
+    canvas {
+      display: block;
+      margin: auto;
+      background: #111;
+    }
+
+    .controls {
+      position: fixed;
+      bottom: 10px;
+      width: 100%;
+    }
+
+    .row {
+      display: flex;
+      justify-content: center;
+    }
+
+    .controls button {
+      font-size: 22px;
+      margin: 6px;
+      padding: 12px 18px;
+      background: #222;
+      color: white;
+      border: 1px solid #555;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>Mini Tetris</h2>
+<p>Score: <span id="score">0</span></p>
+
+<canvas id="game"></canvas>
+
+<div class="controls">
+  <div class="row">
+    <button id="left">⬅️</button>
+    <button id="rotate">🔄</button>
+    <button id="right">➡️</button>
+  </div>
+  <div class="row">
+    <button id="down">⬇️</button>
+  </div>
+</div>
+
+<script>
+window.onload = function(){
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+// FULLSCREEN SIZE
+canvas.height = window.innerHeight - 150;
+canvas.width = canvas.height / 2;
+
+// GRID DINAMIS
+const grid = Math.floor(canvas.width / 10);
+const rows = Math.floor(canvas.height / grid);
+const cols = 10;
+
+let score = 0;
+let speed = 500;
+
+let board = Array.from({length: rows}, () => Array(cols).fill(0));
+
+const shapes = [
+  [[1,1,1,1]],
+  [[1,1],[1,1]],
+  [[0,1,0],[1,1,1]],
+  [[1,0,0],[1,1,1]],
+  [[0,0,1],[1,1,1]]
+];
+
+const colors = ["red","yellow","cyan","lime","orange"];
+
+let piece, currentColor;
+
+function newPiece(){
+  const shape = shapes[Math.floor(Math.random()*shapes.length)];
+  currentColor = colors[Math.floor(Math.random()*colors.length)];
+  return { x: 4, y: 0, shape };
+}
+
+piece = newPiece();
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  board.forEach((row,y)=>{
+    row.forEach((val,x)=>{
+      if(val){
+        ctx.fillStyle="gray";
+        ctx.fillRect(x*grid,y*grid,grid-1,grid-1);
+      }
+    });
+  });
+
+  piece.shape.forEach((row,y)=>{
+    row.forEach((val,x)=>{
+      if(val){
+        ctx.fillStyle=currentColor;
+        ctx.fillRect((piece.x+x)*grid,(piece.y+y)*grid,grid-1,grid-1);
+      }
+    });
+  });
+}
+
+function collision(px = piece.x, py = piece.y, shape = piece.shape){
+  return shape.some((row,y)=>
+    row.some((val,x)=>{
+      if(!val) return false;
+      let newX = px + x;
+      let newY = py + y;
+      return newX < 0 || newX >= cols || newY >= rows || board[newY]?.[newX];
+    })
+  );
+}
+
+function merge(){
+  piece.shape.forEach((row,y)=>{
+    row.forEach((val,x)=>{
+      if(val){
+        board[piece.y+y][piece.x+x]=1;
+      }
+    });
+  });
+
+  clearLines();
+  piece = newPiece();
+
+  if(collision()){
+    alert("Game Over! Score: " + score);
+    location.reload();
+  }
+}
+
+function clearLines(){
+  let lines = 0;
+
+  board = board.filter(row=>{
+    if(row.every(cell=>cell)){
+      lines++;
+      return false;
+    }
+    return true;
+  });
+
+  while(board.length < rows){
+    board.unshift(Array(cols).fill(0));
+  }
+
+  if(lines){
+    score += lines * 10;
+    document.getElementById("score").innerText = score;
+
+    speed = Math.max(100, speed - 20);
+    restartLoop();
+  }
+}
+
+function update(){
+  piece.y++;
+  if(collision()){
+    piece.y--;
+    merge();
+  }
+}
+
+function move(dir){
+  piece.x += dir;
+  if(collision()) piece.x -= dir;
+}
+
+function rotate(){
+  const rotated = piece.shape[0].map((_,i)=>
+    piece.shape.map(row=>row[i]).reverse()
+  );
+  if(!collision(piece.x, piece.y, rotated)){
+    piece.shape = rotated;
+  }
+}
+
+function drop(){
+  update();
+  draw();
+}
+
+// HOLD CONTROL
+function hold(action){
+  let interval;
+
+  function start(){
+    action();
+    interval = setInterval(action, 120);
+  }
+
+  function stop(){
+    clearInterval(interval);
+  }
+
+  return { start, stop };
+}
+
+let leftHold = hold(()=>move(-1));
+let rightHold = hold(()=>move(1));
+let downHold = hold(()=>drop());
+
+document.getElementById("left").ontouchstart = leftHold.start;
+document.getElementById("left").ontouchend = leftHold.stop;
+
+document.getElementById("right").ontouchstart = rightHold.start;
+document.getElementById("right").ontouchend = rightHold.stop;
+
+document.getElementById("down").ontouchstart = downHold.start;
+document.getElementById("down").ontouchend = downHold.stop;
+
+document.getElementById("rotate").onclick = rotate;
+
+let loop;
+
+function startLoop(){
+  loop = setInterval(()=>{
+    update();
+    draw();
+  }, speed);
+}
+
+function restartLoop(){
+  clearInterval(loop);
+  startLoop();
+}
+
+startLoop();
+
+}
+</script>
+
+</body>
+</html>

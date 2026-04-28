@@ -1,0 +1,6 @@
+{
+  "appId": "com.minitetris.game",
+  "appName": "Mini Tetris",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
